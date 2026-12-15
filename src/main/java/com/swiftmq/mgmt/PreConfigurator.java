@@ -123,6 +123,14 @@ public class PreConfigurator {
         }
     }
 
+    // An element without a name attribute is an entity list (e.g. static-routes), not an entity.
+    // If it is missing in the config and is not added as a whole (_op="add"), it must be created
+    // so that the child changes are applied inside it instead of to its parent.
+    private boolean isMissingList(Element changeEle) throws Exception {
+        String op = getOp(changeEle);
+        return changeEle.attribute("name") == null && (op == null || op.equals("clear"));
+    }
+
     private void processElement(Element changeEle, Element configEle, boolean isParent) throws Exception {
         if (!isParent)
             processAttributes(changeEle, configEle);
@@ -168,6 +176,8 @@ public class PreConfigurator {
                 Element configChild = findElement(changeChild, configEle);
                 if (configChild != null)
                     processElement(changeChild, configChild, false);
+                else if (isMissingList(changeChild))
+                    processElement(changeChild, configEle.addElement(changeChild.getName()), false);
                 else
                     processElement(changeChild, configEle, true);
             }
